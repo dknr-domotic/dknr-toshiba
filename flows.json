@@ -103,7 +103,8 @@
             "94dac2b50e1828c1",
             "153a8efb8d77651c",
             "adf8a824713e6013",
-            "194d18c2f5e08d0f"
+            "194d18c2f5e08d0f",
+            "c921702cb50dec62"
         ],
         "x": 104,
         "y": 519,
@@ -901,11 +902,28 @@
         "g": "ced6b0d6d8aa764d"
     },
     {
+        "id": "c921702cb50dec62",
+        "type": "status",
+        "z": "4c2feff02c9aebaa",
+        "name": "boot mqtt",
+        "scope": [
+            "4ca2b0783078bb87"
+        ],
+        "x": 265,
+        "y": 700,
+        "wires": [
+            [
+                "153a8efb8d77651c"
+            ]
+        ],
+        "g": "ced6b0d6d8aa764d"
+    },
+    {
         "id": "153a8efb8d77651c",
         "type": "function",
         "z": "4c2feff02c9aebaa",
         "name": "boot",
-        "func": "// Startup announcement: <topic> / data / boot / <source> = 1 while the startup pile is sent, then 0\n// (DKNR Domotic does not let repeated values and remote buttons of a starting source trigger scenes)\n// - start: Node-RED start, MQTT settings applied (MQTT form saved) or msg.payload = 'start'\n//   (published at once, and again 3 s later in case the MQTT connection was not open yet)\n// - end: msg.payload = 'done' (startup pile sent, 5 s later to let the queues empty),\n//   or at the latest MAX after the start\nconst SOURCE = 'toshiba';\nconst MAX = 60000;\nconst GRACE = 5000;\n\nfunction publish(value) {\n    const mqtt = global.get('mqtt', 'default') || {};\n    if (!mqtt.enabled || typeof mqtt.topic !== 'string' || mqtt.topic === '') {\n\n        return;\n    }\n    node.send({\n        'topic': [mqtt.topic, 'data', 'boot', SOURCE].join('/'),\n        'payload': value,\n        'qos': 0,\n        'retain': false\n    });\n    node.status({ 'fill': value ? 'yellow' : 'green', 'shape': 'dot', 'text': value ? 'démarrage' : 'démarré' });\n}\n\nfunction end(delay) {\n    let state = context.get('boot', 'memoryOnly') || {};\n    clearTimeout(state.timer);\n    state.timer = setTimeout(() => {\n        let s = context.get('boot', 'memoryOnly') || {};\n        s.on = false;\n        context.set('boot', s, 'memoryOnly');\n        publish(0);\n    }, delay);\n    context.set('boot', state, 'memoryOnly');\n}\n\nlet state = context.get('boot', 'memoryOnly') || {};\n\nif (msg.payload === 'done') {\n    if (state.on === true) {\n        end(GRACE);\n    }\n\n    return null;\n}\n\nstate.on = true;\ncontext.set('boot', state, 'memoryOnly');\npublish(1);\nsetTimeout(() => publish(1), 3000);\nend(MAX);\n\nreturn null;\n",
+        "func": "// Startup announcement: <topic> / data / boot / <source> = 1 while the startup pile is sent, then 0\n// (DKNR Domotic does not let repeated values and remote buttons of a starting source trigger scenes)\n// - start: Node-RED start, MQTT connected (status of the MQTT out node), MQTT settings applied\n//   (MQTT form saved) or msg.payload = 'start'\n//   (published at once, and again 3 s later in case the MQTT connection was not open yet)\n// - end: msg.payload = 'done' (startup pile sent, 5 s later to let the queues empty),\n//   or at the latest MAX after the start\nconst SOURCE = 'toshiba';\nconst MAX = 60000;\nconst GRACE = 5000;\n\nfunction publish(value) {\n    const mqtt = global.get('mqtt', 'default') || {};\n    if (!mqtt.enabled || typeof mqtt.topic !== 'string' || mqtt.topic === '') {\n\n        return;\n    }\n    node.send({\n        'topic': [mqtt.topic, 'data', 'boot', SOURCE].join('/'),\n        'payload': value,\n        'qos': 0,\n        'retain': false\n    });\n    node.status({ 'fill': value ? 'yellow' : 'green', 'shape': 'dot', 'text': value ? 'démarrage' : 'démarré' });\n}\n\nfunction end(delay) {\n    let state = context.get('boot', 'memoryOnly') || {};\n    clearTimeout(state.timer);\n    state.timer = setTimeout(() => {\n        let s = context.get('boot', 'memoryOnly') || {};\n        s.on = false;\n        context.set('boot', s, 'memoryOnly');\n        publish(0);\n    }, delay);\n    context.set('boot', state, 'memoryOnly');\n}\n\n// MQTT connection status (status node of the MQTT out node): announced once connected\nif (typeof msg.status === 'object' && msg.status !== null) {\n    if (msg.status.fill !== 'green') {\n\n        return null;\n    }\n}\n\nlet state = context.get('boot', 'memoryOnly') || {};\n\nif (msg.payload === 'done') {\n    if (state.on === true) {\n        end(GRACE);\n    }\n\n    return null;\n}\n\nstate.on = true;\ncontext.set('boot', state, 'memoryOnly');\npublish(1);\nsetTimeout(() => publish(1), 3000);\nend(MAX);\n\nreturn null;\n",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
